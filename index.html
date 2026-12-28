@@ -1,0 +1,1527 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>KageBlade 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0d14; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #f8fafc; }
+    #gameCanvas { width: 100%; height: 100%; display: block; }
+
+    /* HUD */
+    #hud { position: fixed; inset: 0; pointer-events: none; padding: 14px; display: flex; flex-direction: column; justify-content: space-between; z-index: 10; }
+    .hud-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .panel { background: rgba(15, 23, 42, 0.76); border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(8px); border-radius: 12px; padding: 10px 14px; min-width: 190px; }
+    .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8; font-weight: 700; }
+    .value { font-size: 18px; font-weight: 800; margin-top: 2px; }
+    .bar-wrap { width: 210px; height: 12px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+    .bar-hp { height: 100%; width: 100%; background: linear-gradient(90deg, #ef4444, #f97316); transition: width 0.15s ease; }
+    .bar-sp { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, #a855f7); transition: width 0.15s ease; }
+
+    #bossHud { position: fixed; top: 82px; left: 50%; transform: translateX(-50%); width: min(460px, 88vw); background: rgba(24, 14, 4, 0.88); border: 1px solid rgba(250, 204, 21, 0.65); border-radius: 12px; padding: 10px 14px; display: none; z-index: 12; }
+    #bossHud.active { display: block; }
+    .boss-title { display: flex; justify-content: space-between; font-size: 13px; font-weight: 800; color: #fde047; margin-bottom: 6px; }
+    .bar-boss { height: 14px; width: 100%; background: rgba(255,255,255,0.14); border-radius: 999px; overflow: hidden; }
+    .bar-boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #eab308, #fef08a); transition: width 0.12s ease; }
+
+    #banner { position: fixed; top: 22%; left: 50%; transform: translate(-50%, -50%); background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(250, 204, 21, 0.5); padding: 12px 24px; border-radius: 14px; font-size: 20px; font-weight: 900; color: #fde047; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; z-index: 15; text-align: center; }
+    #banner.show { opacity: 1; }
+
+    /* Mobile controls */
+    .touch-controls { position: fixed; inset: 0; pointer-events: none; z-index: 11; }
+    #joyZone { position: fixed; left: 20px; bottom: 20px; width: 124px; height: 124px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.2); pointer-events: auto; }
+    #joyKnob { position: absolute; left: 37px; top: 37px; width: 50px; height: 50px; border-radius: 50%; background: rgba(248,250,252,0.55); }
+    .action-btns { position: fixed; right: 20px; bottom: 20px; display: flex; gap: 10px; pointer-events: auto; }
+    .btn-touch { width: 68px; height: 68px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: rgba(15,23,42,0.82); color: #fff; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-direction: column; }
+    .btn-touch:active { transform: scale(0.94); }
+    .btn-special { border-color: rgba(168,85,247,0.8); color: #e9d5ff; transition: box-shadow 0.25s ease, transform 0.2s ease, background 0.25s ease; }
+    .btn-special.ready {
+      background: linear-gradient(135deg, #a855f7, #38bdf8) !important;
+      color: #fef08a !important;
+      border-color: #fef08a !important;
+      box-shadow: 0 0 22px rgba(250,204,21,0.9), 0 0 40px rgba(168,85,247,0.85);
+      animation: pulseSpecial 0.85s infinite alternate;
+    }
+    @keyframes pulseSpecial {
+      from { transform: scale(1); box-shadow: 0 0 18px rgba(250,204,21,0.75), 0 0 32px rgba(168,85,247,0.75); }
+      to { transform: scale(1.1); box-shadow: 0 0 28px rgba(250,204,21,1), 0 0 52px rgba(56,189,248,0.95); }
+    }
+
+    /* Modals */
+    .overlay { position: fixed; inset: 0; background: rgba(2, 6, 23, 0.86); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; z-index: 30; padding: 20px; }
+    .overlay.active { display: flex; }
+    .card { width: min(440px, 95vw); background: #0f172a; border: 1px solid rgba(255,255,255,0.16); border-radius: 18px; padding: 24px; text-align: center; }
+    .card h1 { font-size: 28px; margin-bottom: 8px; }
+    .card p { color: #cbd5e1; font-size: 14px; line-height: 1.5; margin-bottom: 18px; }
+    .btn-primary { width: 100%; padding: 13px 18px; border: none; border-radius: 12px; background: linear-gradient(90deg, #f59e0b, #ef4444); color: #fff; font-size: 16px; font-weight: 800; cursor: pointer; }
+    .hint { margin-top: 12px; font-size: 12px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <div id="hud">
+    <div class="hud-top">
+      <div class="panel">
+        <div class="label">Vida</div>
+        <div class="value" id="hpText">100 / 100</div>
+        <div class="bar-wrap"><div class="bar-hp" id="hpBar"></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="label">Kills</div>
+        <div class="value" id="killsText">0</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bossHud">
+    <div class="boss-title">
+      <span>👑 BOSS NINJA DOURADO</span>
+      <span id="bossHpText">160 / 160</span>
+    </div>
+    <div class="bar-boss"><div class="bar-boss-fill" id="bossHpBar"></div></div>
+  </div>
+
+  <div id="banner"></div>
+
+  <div class="touch-controls">
+    <div id="joyZone"><div id="joyKnob"></div></div>
+    <div class="action-btns">
+      <button class="btn-touch" id="btnDash">DASH</button>
+      <button class="btn-touch btn-special" id="btnSpecial">ESPECIAL</button>
+      <button class="btn-touch" id="btnAttack" style="background:rgba(239,68,68,0.85);">CORTE</button>
+    </div>
+  </div>
+
+  <div class="overlay active" id="startOverlay">
+    <div class="card">
+      <h1>⚔️ KageBlade 3D</h1>
+      <p>Enfrente 15 fases de ninjas em bonecos 3D articulados. O Boss Ninja Dourado recebe menos dano e aguarda na Fase 15. Zere o jogo 15 vezes para liberar a <strong>Fase Especial</strong>!</p>
+      <button class="btn-primary" id="btnStart">Iniciar Batalha</button>
+      <button class="btn-primary" id="btnSpecialStage" style="margin-top:10px;background:linear-gradient(90deg,#7c3aed,#06b6d4);display:none;">⚡ Fase Especial (Desbloqueada!)</button>
+      <div class="hint" id="clearsHint">Zeramentos: 0 / 15 • PC: WASD/Setas • Clique: Cortar • Espaço: Dash • Q: Especial</div>
+    </div>
+  </div>
+
+  <div class="overlay" id="endOverlay">
+    <div class="card">
+      <h1 id="endTitle">Vitória!</h1>
+      <p id="endDesc">Você derrotou o Boss Ninja Dourado.</p>
+      <button class="btn-primary" id="btnRestart">Jogar Novamente</button>
+      <button class="btn-primary" id="btnMenu" style="margin-top:10px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);">🏠 Ir para o Menu</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.32;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0d14);
+    scene.fog = new THREE.FogExp2(0x0b0d14, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 140);
+    camera.position.set(0, 14, 18);
+
+    const hemi = new THREE.HemisphereLight(0xbae6fd, 0x1e3a8a, 1.15);
+    scene.add(hemi);
+
+    const dirLight = new THREE.DirectionalLight(0xfff8e7, 2.25);
+    dirLight.position.set(14, 24, 12);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    const d = 28;
+    dirLight.shadow.camera.left = -d;
+    dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d;
+    dirLight.shadow.camera.bottom = -d;
+    scene.add(dirLight);
+
+    const rimLight = new THREE.DirectionalLight(0x00d2ff, 1.25);
+    rimLight.position.set(-16, 12, -14);
+    scene.add(rimLight);
+
+    // Estrelas no céu
+    const starGeo = new THREE.BufferGeometry();
+    const starCount = 260;
+    const starPos = new Float32Array(starCount * 3);
+    for (let i = 0; i < starCount; i++) {
+      starPos[i * 3] = (Math.random() - 0.5) * 180;
+      starPos[i * 3 + 1] = 20 + Math.random() * 55;
+      starPos[i * 3 + 2] = (Math.random() - 0.5) * 180;
+    }
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xe2e8f0, size: 0.45, transparent: true, opacity: 0.8 }));
+    scene.add(stars);
+
+    // Luz dinâmica que segue o jogador
+    const playerLight = new THREE.PointLight(0x00d2ff, 2.2, 18);
+    playerLight.position.set(0, 3.2, 0);
+    scene.add(playerLight);
+
+    const BASE_ARENA_RADIUS = 21;
+    const ARENA_GROWTH_PER_40_KILLS = 3.5;
+    let arenaRadius = BASE_ARENA_RADIUS;
+
+    const arenaGroup = new THREE.Group();
+    scene.add(arenaGroup);
+
+    const floorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.15 });
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(arenaRadius, arenaRadius + 1, 1.2, 48),
+      floorMat
+    );
+    floor.position.y = -0.6;
+    floor.receiveShadow = true;
+    arenaGroup.add(floor);
+
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(arenaRadius - 0.6, arenaRadius - 0.15, 48),
+      ringMat
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.02;
+    arenaGroup.add(ring);
+
+    const lanterns = [];
+    const pillarGeo = new THREE.BoxGeometry(1.1, 4.2, 1.1);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+    const lampGeo = new THREE.SphereGeometry(0.45, 12, 12);
+
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+      pillar.position.y = 2.1;
+      pillar.castShadow = true;
+
+      const lampColor = i === 0 ? 0xfacc15 : 0xf97316;
+      const lamp = new THREE.Mesh(
+        lampGeo,
+        new THREE.MeshBasicMaterial({ color: lampColor })
+      );
+      lamp.position.y = 4.5;
+      const lampLight = new THREE.PointLight(lampColor, 1.1, 16);
+      lampLight.position.y = 4.5;
+
+      const holder = new THREE.Group();
+      holder.userData.angle = ang;
+      holder.add(pillar, lamp, lampLight);
+      arenaGroup.add(holder);
+      lanterns.push({ holder, lamp });
+    }
+
+    function rebuildArenaVisuals(newRadius) {
+      arenaRadius = newRadius;
+      floor.geometry.dispose();
+      floor.geometry = new THREE.CylinderGeometry(arenaRadius, arenaRadius + 1, 1.2, 48);
+
+      ring.geometry.dispose();
+      ring.geometry = new THREE.RingGeometry(arenaRadius - 0.6, arenaRadius - 0.15, 48);
+
+      lanterns.forEach(({ holder }) => {
+        const ang = holder.userData.angle;
+        holder.position.set(Math.cos(ang) * (arenaRadius + 0.5), 0, Math.sin(ang) * (arenaRadius + 0.5));
+      });
+    }
+
+    rebuildArenaVisuals(BASE_ARENA_RADIUS);
+
+    function createHumanoidRig(opts) {
+      const root = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: opts.bodyColor, roughness: 0.62, metalness: opts.isBoss ? 0.42 : 0.14 });
+      const clothMat = new THREE.MeshStandardMaterial({ color: opts.bodyColor, roughness: 0.78, metalness: 0.08 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: opts.accentColor, roughness: 0.36, metalness: opts.isBoss || opts.metal ? 0.85 : 0.25 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: opts.skinColor || 0xe2b48a, roughness: 0.65 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x0b0f17, roughness: 0.82 });
+      const armorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.48, metalness: 0.45 });
+
+      // Quadril / cintura com faixa obi e saia tática (kussazuri)
+      const pelvis = new THREE.Group();
+      pelvis.position.y = 0.96;
+      const hipMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.27, 0.26, 14), darkMat);
+      hipMesh.scale.set(1.12, 1, 0.82);
+      hipMesh.castShadow = true;
+      pelvis.add(hipMesh);
+
+      // Abas da saia ninja (front/back/sides) inspiradas na referência
+      const skirtGeo = new THREE.BoxGeometry(0.24, 0.56, 0.06);
+      const skirtF1 = new THREE.Mesh(skirtGeo, clothMat);
+      skirtF1.position.set(-0.11, -0.24, 0.24);
+      skirtF1.rotation.x = -0.22;
+      skirtF1.rotation.z = 0.08;
+      const skirtF2 = new THREE.Mesh(skirtGeo, clothMat);
+      skirtF2.position.set(0.11, -0.26, 0.24);
+      skirtF2.rotation.x = -0.2;
+      skirtF2.rotation.z = -0.1;
+      const skirtB = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.58, 0.06), clothMat);
+      skirtB.position.set(0, -0.25, -0.23);
+      skirtB.rotation.x = 0.2;
+      pelvis.add(skirtF1, skirtF2, skirtB);
+
+      // Cinto/faixa solta na frente
+      const beltTail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.025), accentMat);
+      beltTail.position.set(0.06, -0.28, 0.28);
+      beltTail.rotation.z = -0.14;
+      pelvis.add(beltTail);
+
+      // Bainha cruzada nas costas (estilo ninja da referência)
+      const scabbard = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.15, 8), darkMat);
+      scabbard.position.set(0.12, 0.08, -0.28);
+      scabbard.rotation.z = -0.95;
+      scabbard.rotation.y = 0.25;
+      pelvis.add(scabbard);
+      root.add(pelvis);
+
+      // Tronco atlético com armadura cruzada (tasuki) e cachecol envolvente
+      const chestPivot = new THREE.Group();
+      chestPivot.position.y = 0.14;
+      pelvis.add(chestPivot);
+
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.25, 0.66, 16), bodyMat);
+      torso.scale.set(1.18, 1.0, 0.78);
+      torso.position.y = 0.34;
+      torso.castShadow = true;
+      chestPivot.add(torso);
+
+      // Faixa obi enrolada na cintura
+      const obi = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.295, 0.24, 16), darkMat);
+      obi.scale.set(1.12, 1, 0.84);
+      obi.position.y = 0.06;
+      chestPivot.add(obi);
+
+      // Alça diagonal cruzada no peito
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.86, 0.06), accentMat);
+      strap.position.set(0, 0.42, 0.23);
+      strap.rotation.z = 0.62;
+      strap.rotation.x = -0.18;
+      chestPivot.add(strap);
+
+      // Cachecol volumoso em camadas ao redor do pescoço/ombros
+      const scarfWrap = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.095, 10, 20), clothMat);
+      scarfWrap.rotation.x = Math.PI / 2.25;
+      scarfWrap.scale.set(1.06, 1.15, 1);
+      scarfWrap.position.set(0, 0.76, 0.02);
+      chestPivot.add(scarfWrap);
+
+      const scarf = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.64, 4, 8), accentMat);
+      scarf.position.set(-0.08, 0.56, -0.34);
+      scarf.rotation.x = Math.PI / 2.3;
+      scarf.rotation.z = 0.28;
+      chestPivot.add(scarf);
+
+      // Cabeça com capuz ninja pontudo e máscara facial
+      const headPivot = new THREE.Group();
+      headPivot.position.y = 0.82;
+      chestPivot.add(headPivot);
+
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14), skinMat);
+      head.scale.set(0.92, 1.04, 0.96);
+      head.position.y = 0.3;
+      headPivot.add(head);
+
+      // Capuz envolvente com ponta traseira
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.285, 18, 16), clothMat);
+      hood.scale.set(0.98, 1.16, 1.08);
+      hood.position.set(0, 0.34, -0.02);
+      hood.castShadow = true;
+      headPivot.add(hood);
+
+      const hoodTip = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.44, 10), clothMat);
+      hoodTip.position.set(0, 0.46, -0.26);
+      hoodTip.rotation.x = -1.05;
+      headPivot.add(hoodTip);
+
+      // Máscara cobrindo nariz e boca
+      const faceMask = new THREE.Mesh(new THREE.SphereGeometry(0.262, 16, 12, 0, Math.PI * 2, Math.PI * 0.46, Math.PI * 0.5), darkMat);
+      faceMask.position.set(0, 0.29, 0.03);
+      headPivot.add(faceMask);
+
+      // Olhos estreitos intensos na fresta do capuz
+      const eyeColor = opts.isBoss ? 0xfacc15 : (opts.mask ? 0xef4444 : 0x38bdf8);
+      const eyeMat = new THREE.MeshBasicMaterial({ color: eyeColor });
+      const eyeGeo = new THREE.BoxGeometry(0.082, 0.024, 0.03);
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(-0.082, 0.355, 0.245);
+      eyeL.rotation.z = -0.14;
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.082;
+      eyeR.rotation.z = 0.14;
+      headPivot.add(eyeL, eyeR);
+
+      // Faixa/acento na testa
+      const headband = new THREE.Mesh(new THREE.TorusGeometry(0.268, 0.032, 8, 18), accentMat);
+      headband.rotation.x = Math.PI / 2;
+      headband.position.set(0, 0.41, 0.0);
+      headPivot.add(headband);
+
+      let cape = null;
+      if (opts.isBoss) {
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.48, 8), accentMat);
+        crown.position.set(0, 0.78, -0.02);
+        headPivot.add(crown);
+
+        cape = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.42, 0.06), accentMat);
+        cape.position.set(0, 0.2, -0.36);
+        cape.rotation.x = 0.25;
+        chestPivot.add(cape);
+      }
+
+      // Braços com mangas bufantes e antebraços com braçadeiras segmentadas (kote)
+      function makeArm(side) {
+        const shoulderPivot = new THREE.Group();
+        shoulderPivot.position.set(side * 0.45, 0.68, 0);
+
+        const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), clothMat);
+        shoulderPivot.add(shoulder);
+
+        const upperArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.115, 0.24, 4, 10), clothMat);
+        upperArm.position.y = -0.19;
+        upperArm.castShadow = true;
+        shoulderPivot.add(upperArm);
+
+        const elbowPivot = new THREE.Group();
+        elbowPivot.position.set(0, -0.39, 0);
+        shoulderPivot.add(elbowPivot);
+
+        const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), armorMat);
+        elbowPivot.add(elbow);
+
+        const forearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.088, 0.24, 4, 10), armorMat);
+        forearm.position.y = -0.19;
+        forearm.castShadow = true;
+        elbowPivot.add(forearm);
+
+        // Anéis de proteção no antebraço
+        for (let r = 0; r < 3; r++) {
+          const ringBand = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.015, 6, 14), accentMat);
+          ringBand.rotation.x = Math.PI / 2;
+          ringBand.position.y = -0.12 - r * 0.085;
+          elbowPivot.add(ringBand);
+        }
+
+        const handPivot = new THREE.Group();
+        handPivot.position.set(0, -0.38, 0);
+        const glove = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), darkMat);
+        glove.scale.set(0.88, 1.12, 0.72);
+        handPivot.add(glove);
+        elbowPivot.add(handPivot);
+
+        chestPivot.add(shoulderPivot);
+        return { shoulderPivot, elbowPivot, handPivot };
+      }
+
+      // Pernas com calças largas estilo hakama/shinobi e caneleiras/tabi
+      function makeLeg(side) {
+        const hipPivot = new THREE.Group();
+        hipPivot.position.set(side * 0.19, -0.06, 0);
+
+        const thigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.165, 0.24, 4, 12), clothMat);
+        thigh.scale.set(1.18, 1, 1.05);
+        thigh.position.y = -0.22;
+        thigh.castShadow = true;
+        hipPivot.add(thigh);
+
+        const kneePivot = new THREE.Group();
+        kneePivot.position.set(0, -0.45, 0);
+        hipPivot.add(kneePivot);
+
+        const kneeGuard = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.16, 0.14), armorMat);
+        kneeGuard.position.set(0, 0, 0.08);
+        kneePivot.add(kneeGuard);
+
+        const shin = new THREE.Mesh(new THREE.CapsuleGeometry(0.105, 0.26, 4, 10), armorMat);
+        shin.position.y = -0.21;
+        shin.castShadow = true;
+        kneePivot.add(shin);
+
+        const footPivot = new THREE.Group();
+        footPivot.position.set(0, -0.42, 0.06);
+        const tabi = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.3), darkMat);
+        tabi.position.set(0, 0, 0.04);
+        footPivot.add(tabi);
+        kneePivot.add(footPivot);
+
+        pelvis.add(hipPivot);
+        return { hipPivot, kneePivot, footPivot };
+      }
+
+      const lArm = makeArm(-1);
+      const rArm = makeArm(1);
+      const lLeg = makeLeg(-1);
+      const rLeg = makeLeg(1);
+
+      return {
+        root,
+        pelvis,
+        chestPivot,
+        headPivot,
+        head,
+        torso,
+        cape,
+        leftArmPivot: lArm.shoulderPivot,
+        leftElbowPivot: lArm.elbowPivot,
+        leftHandPivot: lArm.handPivot,
+        rightArmPivot: rArm.shoulderPivot,
+        rightElbowPivot: rArm.elbowPivot,
+        rightHandPivot: rArm.handPivot,
+        leftLegPivot: lLeg.hipPivot,
+        leftKneePivot: lLeg.kneePivot,
+        leftFootPivot: lLeg.footPivot,
+        rightLegPivot: rLeg.hipPivot,
+        rightKneePivot: rLeg.kneePivot,
+        rightFootPivot: rLeg.footPivot,
+        scarf
+      };
+    }
+
+    const playerRig = createHumanoidRig({ bodyColor: 0x1d4ed8, accentColor: 0x00e5ff, mask: false });
+    scene.add(playerRig.root);
+
+    // Katana detalhada na mão direita
+    const swordGroup = new THREE.Group();
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.95, roughness: 0.12, emissive: 0x000000 });
+    const handleMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+    const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.88, roughness: 0.22 });
+
+    // Cabo (tsuka) e pomo (kashira)
+    const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.04, 0.48, 8), handleMat);
+    handle.position.y = -0.22;
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.048, 8, 8), goldMat);
+    pommel.position.y = -0.46;
+
+    // Guarda circular (tsuba)
+    const guard = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.035, 16), goldMat);
+    guard.position.y = 0.02;
+
+    // Lâmina curva segmentada (efeito katana)
+    const bladeBase = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.9, 0.022), bladeMat);
+    bladeBase.position.set(0, 0.48, 0.0);
+    bladeBase.castShadow = true;
+
+    const bladeMid = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.72, 0.02), bladeMat);
+    bladeMid.position.set(0, 1.24, -0.045);
+    bladeMid.rotation.x = -0.11;
+    bladeMid.castShadow = true;
+
+    const bladeTip = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.36, 4), bladeMat);
+    bladeTip.position.set(0, 1.74, -0.105);
+    bladeTip.rotation.x = -0.17;
+    bladeTip.scale.set(0.45, 1, 1.15);
+    bladeTip.castShadow = true;
+
+    swordGroup.add(handle, pommel, guard, bladeBase, bladeMid, bladeTip);
+    swordGroup.position.set(0, -0.04, 0.05);
+    swordGroup.rotation.x = Math.PI / 2.2;
+    playerRig.rightHandPivot.add(swordGroup);
+
+    const SWORD_TIERS = [
+      { name: 'Nv.1 Ferro', color: 0xe2e8f0, emissive: 0x000000, dmg: 26, scale: 1.0 },
+      { name: 'Nv.2 Aço Azul', color: 0x38bdf8, emissive: 0x0284c7, dmg: 38, scale: 1.15 },
+      { name: 'Nv.3 Chama Rubi', color: 0xfb7185, emissive: 0xe11d48, dmg: 52, scale: 1.3 },
+      { name: 'Nv.4 Tempestade', color: 0xc084fc, emissive: 0x7e22ce, dmg: 68, scale: 1.45 },
+      { name: 'Nv.5 Lâmina Divina', color: 0xfef08a, emissive: 0xeab308, dmg: 90, scale: 1.65 }
+    ];
+
+    const STAGE_VARIANTS = [
+      { label: 'Recruta', body: 0x334155, accent: 0xef4444, hp: 50, speed: 3.6, scale: 1.0, ranged: false },
+      { label: 'Sombra', body: 0x1e293b, accent: 0xa855f7, hp: 56, speed: 4.3, scale: 1.0, ranged: false },
+      { label: 'Lâmina Veloz', body: 0x0f766e, accent: 0x2dd4bf, hp: 62, speed: 5.1, scale: 0.96, ranged: false },
+      { label: 'Arqueiro Shuriken', body: 0x7f1d1d, accent: 0xf97316, hp: 64, speed: 3.4, scale: 1.02, ranged: true },
+      { label: 'Guardião', body: 0x312e81, accent: 0x818cf8, hp: 78, speed: 3.2, scale: 1.18, ranged: false },
+      { label: 'Fantasma', body: 0x475569, accent: 0xe2e8f0, hp: 72, speed: 5.4, scale: 1.0, ranged: true },
+      { label: 'Oni Menor', body: 0x881337, accent: 0xfde047, hp: 88, speed: 4.0, scale: 1.24, ranged: false },
+      { label: 'Mestre Lâmina', body: 0x172554, accent: 0x38bdf8, hp: 92, speed: 4.9, scale: 1.08, ranged: true },
+      { label: 'Elite Kage', body: 0x27272a, accent: 0xef4444, hp: 105, speed: 5.3, scale: 1.15, ranged: true },
+      { label: 'Anbu Sombrio', body: 0x0f172a, accent: 0x38bdf8, hp: 112, speed: 5.4, scale: 1.12, ranged: true },
+      { label: 'Shogun Cinza', body: 0x3f3f46, accent: 0xf97316, hp: 120, speed: 4.9, scale: 1.2, ranged: true },
+      { label: 'Trovão Negro', body: 0x1e1b4b, accent: 0x60a5fa, hp: 125, speed: 5.6, scale: 1.16, ranged: true },
+      { label: 'Ronin Carmesim', body: 0x450a0a, accent: 0xf43f5e, hp: 132, speed: 5.2, scale: 1.22, ranged: true },
+      { label: 'Guardião Dourado', body: 0x422006, accent: 0xfde047, hp: 140, speed: 5.0, scale: 1.28, ranged: true },
+      { label: 'Boss', body: 0x713f12, accent: 0xfacc15, hp: 270, speed: 4.5, scale: 1.65, ranged: true, isBoss: true }
+    ];
+
+    const state = {
+      running: false,
+      stage: 1,
+      maxStages: 15,
+      specialMode: false,
+      clears: parseInt(localStorage.getItem('kageblade_clears') || '0', 10),
+      hp: 100,
+      maxHp: 100,
+      kills: 0,
+      circleLevel: 0,
+      bossDying: null,
+      specialCharge: 0,
+      specialMax: 10,
+      attackCd: 0,
+      attackAnim: 0,
+      dashCd: 0,
+      dashTime: 0,
+      invuln: 0,
+      screenShake: 0,
+      playerPos: new THREE.Vector3(0, 0, 0),
+      playerYaw: 0,
+      animPhase: 0
+    };
+
+    const enemies = [];
+    const projectiles = [];
+    const effects = [];
+    const slashTrails = [];
+    let comboIndex = 0;
+
+    function getSwordTier() {
+      return Math.min(SWORD_TIERS.length - 1, Math.floor(state.kills / 50));
+    }
+
+    function applySwordVisuals() {
+      const tier = SWORD_TIERS[getSwordTier()];
+      bladeMat.color.setHex(tier.color);
+      bladeMat.emissive.setHex(tier.emissive);
+      bladeMat.emissiveIntensity = tier.emissive ? 0.65 : 0;
+      swordGroup.scale.setScalar(tier.scale);
+    }
+
+    function syncCircleGrowth(announce = false) {
+      const nextLevel = Math.floor(state.kills / 40);
+      const targetRadius = BASE_ARENA_RADIUS + nextLevel * ARENA_GROWTH_PER_40_KILLS;
+      if (targetRadius !== arenaRadius) {
+        rebuildArenaVisuals(targetRadius);
+        spawnSlashWave(state.playerPos, arenaRadius * 0.45, 0x38bdf8);
+        if (announce && nextLevel > state.circleLevel) {
+          showBanner(`⭕ CÍRCULO AUMENTOU! Raio ${arenaRadius.toFixed(1)}m`);
+        }
+      }
+      state.circleLevel = nextLevel;
+    }
+
+    function showBanner(text) {
+      const el = document.getElementById('banner');
+      el.textContent = text;
+      el.classList.add('show');
+      clearTimeout(showBanner._t);
+      showBanner._t = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function clearEntities() {
+      enemies.forEach(e => scene.remove(e.rig.root));
+      enemies.length = 0;
+      projectiles.forEach(p => scene.remove(p.mesh));
+      projectiles.length = 0;
+      effects.forEach(f => scene.remove(f.mesh));
+      effects.length = 0;
+    }
+
+    function spawnEnemy(variant, isBoss = false) {
+      const rig = createHumanoidRig({
+        bodyColor: variant.body,
+        accentColor: variant.accent,
+        mask: true,
+        isBoss
+      });
+      const spawnDuration = isBoss ? 0.85 : 0.55;
+      rig.root.scale.setScalar(0.01);
+      const ang = Math.random() * Math.PI * 2;
+      const maxSpawnDist = Math.max(6, arenaRadius - 3.5);
+      const dist = isBoss ? Math.min(12, maxSpawnDist) : Math.min(maxSpawnDist, 9 + Math.random() * 8);
+      const sx = Math.cos(ang) * dist;
+      const sz = Math.sin(ang) * dist;
+      rig.root.position.set(sx, isBoss ? 4.8 : 2.8, sz);
+      rig.root.castShadow = true;
+      scene.add(rig.root);
+
+      // Efeito visual de aparição no círculo (portal/fumaça/onda)
+      spawnSlashWave(new THREE.Vector3(sx, 0, sz), isBoss ? 3.8 : 1.75, variant.accent);
+      if (isBoss) {
+        spawnLightningBolt(sx, sz, variant.accent);
+      }
+
+      const isFinalBoss = Boolean(isBoss && !state.specialMode && state.stage === 15);
+      const enemyObj = {
+        rig,
+        hp: variant.hp,
+        maxHp: variant.hp,
+        speed: variant.speed,
+        ranged: variant.ranged,
+        isBoss,
+        isFinalBoss,
+        punch: isFinalBoss,
+        punchCd: 3.2 + Math.random() * 1.2,
+        punchWindup: 0,
+        summonCd: isFinalBoss ? 5.5 : 999,
+        stomp: Boolean(variant.stomp),
+        stompCd: 2.5 + Math.random() * 1.2,
+        stompWindup: 0,
+        fireCd: 1.4 + Math.random() * 1.4,
+        dashCd: 3.2,
+        flash: 0,
+        phase: Math.random() * 6,
+        spawnTimer: spawnDuration,
+        spawnDuration: spawnDuration,
+        targetScale: variant.scale
+      };
+      enemies.push(enemyObj);
+      return enemyObj;
+    }
+
+    function startStage(stageNum) {
+      state.stage = stageNum;
+      state.hp = state.maxHp;
+      clearEntities();
+
+      const variant = STAGE_VARIANTS[stageNum - 1];
+      if (state.specialMode) {
+        const goldenBoss = {
+          label: 'Ninja Dourado',
+          body: 0x713f12,
+          accent: 0xfacc15,
+          hp: 570,
+          speed: 4.3,
+          scale: 1.55,
+          ranged: false,
+          isBoss: true,
+          stomp: true
+        };
+        for (let i = 0; i < 3; i++) {
+          const e = spawnEnemy(goldenBoss, true);
+          e.stomp = true;
+          e.stompCd = 2.4 + i * 0.9;
+          e.stompWindup = 0;
+          const ang = (i / 3) * Math.PI * 2;
+          e.rig.root.position.set(Math.cos(ang) * 10, 0, Math.sin(ang) * 10);
+        }
+        showBanner('⚡ FASE ESPECIAL: 3 NINJAS DOURADOS (570 HP)!');
+      } else if (stageNum === 15) {
+        spawnEnemy(variant, true);
+        spawnEnemy(STAGE_VARIANTS[12], false);
+        spawnEnemy(STAGE_VARIANTS[13], false);
+        showBanner('FASE 15: BOSS NINJA DOURADO! Vida restaurada');
+      } else {
+        const count = Math.min(28, 4 + stageNum * 2);
+        for (let i = 0; i < count; i++) spawnEnemy(variant, false);
+        showBanner(`Fase ${stageNum} / 15 • ${variant.label}`);
+      }
+      updateHud();
+    }
+
+    const bolts = [];
+    const afterimages = [];
+
+    function spawnLightningBolt(x, z, colorHex = 0x38bdf8, thickness = 0.14) {
+      const points = [];
+      const segments = 7;
+      const height = 18;
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const jitter = (i === 0 || i === segments) ? 0 : (Math.random() - 0.5) * 1.4;
+        points.push(new THREE.Vector3(x + jitter, height * (1 - t), z + jitter * 0.8));
+      }
+      const geo = new THREE.BufferGeometry().setFromPoints(points);
+      const mat = new THREE.LineBasicMaterial({ color: colorHex, transparent: true, opacity: 1.0 });
+      const line = new THREE.Line(geo, mat);
+      scene.add(line);
+
+      const flashRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.2, 1.35, 18),
+        new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      );
+      flashRing.rotation.x = -Math.PI / 2;
+      flashRing.position.set(x, 0.08, z);
+      scene.add(flashRing);
+
+      bolts.push({ line, flashRing, life: 0.34, maxLife: 0.34 });
+    }
+
+    function spawnDashAfterimage(pos, yaw) {
+      const ghost = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 2.2, 0.48),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55, wireframe: false })
+      );
+      ghost.position.set(pos.x, 1.25, pos.z);
+      ghost.rotation.y = yaw;
+      scene.add(ghost);
+      afterimages.push({ mesh: ghost, life: 0.24, maxLife: 0.24 });
+    }
+
+    function triggerDash() {
+      if (!state.running || state.dashCd > 0) return;
+      state.dashTime = 0.32;
+      state.dashCd = 0.95;
+      state.invuln = Math.max(state.invuln, 0.42);
+      state.screenShake = Math.max(state.screenShake, 0.14);
+      spawnSlashWave(state.playerPos, 2.4, 0x38bdf8);
+      spawnSlashWave(state.playerPos, 1.3, 0xe0f2fe);
+      for (let k = 0; k < 5; k++) {
+        const offset = (k - 2) * 0.75;
+        spawnDashAfterimage(
+          state.playerPos.clone().add(new THREE.Vector3(
+            Math.sin(state.playerYaw) * offset,
+            0,
+            Math.cos(state.playerYaw) * offset
+          )),
+          state.playerYaw
+        );
+      }
+      showBanner('💨 DASH SOMBRIO!');
+    }
+
+    function spawnSlashWave(pos, radius, colorHex) {
+      const geo = new THREE.RingGeometry(radius * 0.45, radius, 28);
+      const mat = new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(pos.x, 0.25, pos.z);
+      scene.add(mesh);
+      effects.push({ mesh, life: 0.28, maxLife: 0.28, expand: 1.35 });
+    }
+
+    function spawnSwordArc(pos, yaw, radius, colorHex, style = 0) {
+      const arcGeo = new THREE.RingGeometry(radius * 0.62, radius, 24, 1, -Math.PI * 0.42, Math.PI * 0.84);
+      const arcMat = new THREE.MeshBasicMaterial({
+        color: colorHex,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(arcGeo, arcMat);
+      mesh.position.set(pos.x, 1.38, pos.z);
+      mesh.rotation.y = yaw;
+      if (style === 0) {
+        mesh.rotation.x = Math.PI / 2 - 0.15;
+      } else if (style === 1) {
+        mesh.rotation.x = Math.PI / 2 + 0.55;
+        mesh.rotation.z = 0.45;
+      } else {
+        mesh.rotation.x = Math.PI / 2 - 0.65;
+        mesh.rotation.z = -0.45;
+      }
+      scene.add(mesh);
+      slashTrails.push({ mesh, life: 0.18, maxLife: 0.18, yaw, spin: style === 1 ? -1 : 1 });
+    }
+
+    function performAttack() {
+      if (!state.running || state.attackCd > 0) return;
+      state.attackCd = 0.30;
+      state.attackAnim = 0.25;
+      comboIndex = (comboIndex + 1) % 3;
+      state.attackStyle = comboIndex;
+
+      const tier = SWORD_TIERS[getSwordTier()];
+      const fwd = new THREE.Vector3(Math.sin(state.playerYaw), 0, Math.cos(state.playerYaw));
+      const hitCenter = state.playerPos.clone().addScaledVector(fwd, 2.0);
+      spawnSlashWave(hitCenter, 2.2 * tier.scale, tier.color);
+      spawnSwordArc(state.playerPos, state.playerYaw, 2.75 * tier.scale, tier.color, state.attackStyle);
+
+      for (let i = enemies.length - 1; i >= 0; i--) {
+        const e = enemies[i];
+        const dist = e.rig.root.position.distanceTo(hitCenter);
+        if (dist <= 2.9 * tier.scale + (e.isBoss ? 1.2 : 0)) {
+          const atkDmg = (e.isBoss && !state.specialMode && state.stage === 15) ? 15 : tier.dmg;
+          damageEnemy(i, atkDmg, { fixedBossDmg: e.isBoss && !state.specialMode && state.stage === 15 });
+        }
+      }
+    }
+
+    function performSpecial() {
+      if (!state.running || state.specialCharge < state.specialMax) return;
+      state.specialCharge = 0;
+      spawnSlashWave(state.playerPos, Math.min(13, arenaRadius * 0.65), 0xa855f7);
+      showBanner('⚡ TEMPESTADE DE RAIOS (13 ALVOS)!');
+
+      // Raios caindo por toda a arena
+      const boltCount = 26;
+      for (let b = 0; b < boltCount; b++) {
+        const ang = Math.random() * Math.PI * 2;
+        const dist = Math.random() * (arenaRadius - 1.5);
+        const bx = Math.cos(ang) * dist;
+        const bz = Math.sin(ang) * dist;
+        const col = b % 2 === 0 ? 0x00e5ff : 0x38bdf8;
+        spawnLightningBolt(bx, bz, col);
+      }
+
+      const targets = [...enemies]
+        .sort((a, b) => a.rig.root.position.distanceTo(state.playerPos) - b.rig.root.position.distanceTo(state.playerPos))
+        .slice(0, 13);
+
+      targets.forEach(target => {
+        const p = target.rig.root.position;
+        spawnLightningBolt(p.x, p.z, 0x00e5ff);
+        const idx = enemies.indexOf(target);
+        if (idx !== -1) {
+          if (target.isBoss) {
+            const spDmg = (!state.specialMode && state.stage === 15) ? 35 : 75;
+            damageEnemy(idx, spDmg, { fixedBossDmg: !state.specialMode && state.stage === 15 });
+          } else {
+            damageEnemy(idx, 999);
+          }
+        }
+      });
+      updateHud();
+    }
+
+    function damageEnemy(idx, dmg, opts = {}) {
+      const e = enemies[idx];
+      if (!e) return;
+      const finalDmg = e.isBoss
+        ? (opts.fixedBossDmg ? dmg : Math.max(1, Math.round(dmg * 0.55)))
+        : dmg;
+      e.hp -= finalDmg;
+      e.flash = 0.14;
+      e.rig.torso.material.emissive?.setHex(0xffffff);
+
+      const push = e.rig.root.position.clone().sub(state.playerPos).setY(0).normalize();
+      e.rig.root.position.addScaledVector(push, e.isBoss ? 0.45 : 1.15);
+
+      if (e.hp <= 0) {
+        if (e.isBoss && !e.dying) {
+          e.dying = true;
+          e.deathTimer = 2.6;
+          enemies.splice(idx, 1);
+          state.bossDying = e;
+          state.kills += 1;
+          showBanner('👑 O BOSS NINJA DOURADO ESTÁ CAINDO!');
+          spawnLightningBolt(e.rig.root.position.x, e.rig.root.position.z, 0xfacc15);
+          updateHud();
+          return;
+        }
+        scene.remove(e.rig.root);
+        enemies.splice(idx, 1);
+        state.kills += 1;
+        if (state.kills % 40 === 0) {
+          state.maxHp += 20;
+          state.hp = Math.min(state.maxHp, state.hp + 20);
+          showBanner(`💚 +20 DE VIDA! (${state.hp}/${state.maxHp})`);
+        }
+        const prevTier = getSwordTier();
+        applySwordVisuals();
+        if (getSwordTier() > prevTier) {
+          showBanner(`⚔️ ESPADA EVOLUIU: ${SWORD_TIERS[getSwordTier()].name}!`);
+        }
+        syncCircleGrowth(true);
+        if (state.specialCharge < state.specialMax) {
+          state.specialCharge = Math.min(state.specialMax, state.specialCharge + 1);
+        }
+        updateHud();
+      }
+    }
+
+    function damagePlayer(dmg) {
+      if (state.invuln > 0 || !state.running) return;
+      state.hp = Math.max(0, state.hp - dmg);
+      state.invuln = 0.65;
+      updateHud();
+      if (state.hp <= 0) {
+        state.running = false;
+        document.getElementById('endTitle').textContent = '💀 Derrota';
+        document.getElementById('endDesc').textContent = `Você caiu na Fase ${state.stage} com ${state.kills} abates.`;
+        document.getElementById('endOverlay').classList.add('active');
+      }
+    }
+
+    function updateHud() {
+      document.getElementById('hpText').textContent = `${Math.ceil(state.hp)} / ${state.maxHp}`;
+      document.getElementById('hpBar').style.width = `${(state.hp / state.maxHp) * 100}%`;
+      document.getElementById('killsText').textContent = `${state.kills}`;
+
+      const btnSp = document.getElementById('btnSpecial');
+      if (state.specialCharge >= state.specialMax) {
+        btnSp.classList.add('ready');
+      } else {
+        btnSp.classList.remove('ready');
+      }
+
+      const bosses = enemies.filter(e => e.isBoss);
+      const bossHud = document.getElementById('bossHud');
+      if (bosses.length > 0) {
+        const totalHp = bosses.reduce((acc, b) => acc + Math.max(0, b.hp), 0);
+        const totalMaxHp = bosses.reduce((acc, b) => acc + b.maxHp, 0);
+        bossHud.classList.add('active');
+        bossHud.querySelector('.boss-title span').textContent = bosses.length > 1
+          ? `👑 ${bosses.length} NINJAS DOURADOS`
+          : '👑 BOSS NINJA DOURADO';
+        document.getElementById('bossHpText').textContent = `${Math.ceil(totalHp)} / ${totalMaxHp}`;
+        document.getElementById('bossHpBar').style.width = `${Math.max(0, (totalHp / totalMaxHp) * 100)}%`;
+      } else {
+        bossHud.classList.remove('active');
+      }
+    }
+
+    const keys = {};
+    window.addEventListener('keydown', e => {
+      keys[e.code] = true;
+      if (e.code === 'Space') triggerDash();
+      if (e.code === 'KeyQ') performSpecial();
+    });
+    window.addEventListener('keyup', e => { keys[e.code] = false; });
+    canvas.addEventListener('mousedown', e => { if (e.button === 0) performAttack(); });
+
+    const joyZone = document.getElementById('joyZone');
+    const joyKnob = document.getElementById('joyKnob');
+    let joyVec = { x: 0, y: 0 }, joyId = null;
+
+    joyZone.addEventListener('touchstart', e => {
+      const t = e.changedTouches[0];
+      joyId = t.identifier;
+      updateJoy(t);
+    }, { passive: false });
+    joyZone.addEventListener('touchmove', e => {
+      for (const t of e.changedTouches) if (t.identifier === joyId) updateJoy(t);
+    }, { passive: false });
+    const resetJoy = () => { joyId = null; joyVec = { x: 0, y: 0 }; joyKnob.style.transform = 'translate(0px,0px)'; };
+    joyZone.addEventListener('touchend', resetJoy);
+    joyZone.addEventListener('touchcancel', resetJoy);
+
+    function updateJoy(t) {
+      const r = joyZone.getBoundingClientRect();
+      const dx = t.clientX - (r.left + r.width / 2);
+      const dy = t.clientY - (r.top + r.height / 2);
+      const maxR = 42;
+      const len = Math.hypot(dx, dy) || 1;
+      const clamped = Math.min(len, maxR);
+      const nx = (dx / len) * clamped;
+      const ny = (dy / len) * clamped;
+      joyKnob.style.transform = `translate(${nx}px, ${ny}px)`;
+      joyVec.x = nx / maxR;
+      joyVec.y = ny / maxR;
+    }
+
+    document.getElementById('btnAttack').addEventListener('touchstart', e => { e.preventDefault(); performAttack(); }, { passive: false });
+    document.getElementById('btnSpecial').addEventListener('touchstart', e => { e.preventDefault(); performSpecial(); }, { passive: false });
+    document.getElementById('btnDash').addEventListener('touchstart', e => {
+      e.preventDefault();
+      triggerDash();
+    }, { passive: false });
+
+    function updateMenuUi() {
+      const hint = document.getElementById('clearsHint');
+      const spBtn = document.getElementById('btnSpecialStage');
+      if (state.clears >= 15) {
+        spBtn.style.display = 'block';
+        hint.textContent = `Zeramentos: ${state.clears} / 15 • Fase Especial desbloqueada!`;
+      } else {
+        spBtn.style.display = 'none';
+        hint.textContent = `Zeramentos: ${state.clears} / 15 • PC: WASD/Setas • Clique: Cortar • Espaço: Dash • Q: Especial`;
+      }
+    }
+
+    function goToMenu() {
+      state.running = false;
+      state.specialMode = false;
+      document.getElementById('endOverlay').classList.remove('active');
+      document.getElementById('startOverlay').classList.add('active');
+      updateMenuUi();
+    }
+
+    function startSpecialStage() {
+      if (state.clears < 15) return;
+      state.specialMode = true;
+      document.getElementById('startOverlay').classList.remove('active');
+      document.getElementById('endOverlay').classList.remove('active');
+      state.running = true;
+      if (state.bossDying) { scene.remove(state.bossDying.rig.root); state.bossDying = null; }
+      state.kills = 0;
+      state.maxHp = 120;
+      state.hp = 120;
+      state.circleLevel = 0;
+      state.specialCharge = state.specialMax;
+      state.playerPos.set(0, 0, 0);
+      rebuildArenaVisuals(BASE_ARENA_RADIUS + 4);
+      applySwordVisuals();
+      startStage(15);
+    }
+
+    function startGame() {
+      document.getElementById('startOverlay').classList.remove('active');
+      document.getElementById('endOverlay').classList.remove('active');
+      state.running = true;
+      if (state.bossDying) { scene.remove(state.bossDying.rig.root); state.bossDying = null; }
+      state.kills = 0;
+      state.maxHp = 100;
+      state.circleLevel = 0;
+      state.specialCharge = 0;
+      state.playerPos.set(0, 0, 0);
+      rebuildArenaVisuals(BASE_ARENA_RADIUS);
+      applySwordVisuals();
+      startStage(1);
+    }
+
+    document.getElementById('btnStart').addEventListener('click', startGame);
+    document.getElementById('btnRestart').addEventListener('click', () => { state.specialMode ? startSpecialStage() : startGame(); });
+    document.getElementById('btnMenu').addEventListener('click', goToMenu);
+    document.getElementById('btnSpecialStage').addEventListener('click', startSpecialStage);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastTime = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      lanterns.forEach(({ lamp }, i) => {
+        const s = 1 + Math.sin(now * 0.006 + i) * 0.12;
+        lamp.scale.setScalar(s);
+      });
+
+      if (state.running) {
+        state.attackCd = Math.max(0, state.attackCd - dt);
+        state.attackAnim = Math.max(0, state.attackAnim - dt);
+        state.dashCd = Math.max(0, state.dashCd - dt);
+        state.invuln = Math.max(0, state.invuln - dt);
+
+        let mx = joyVec.x;
+        let mz = joyVec.y;
+        if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+        if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+        if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+        if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+
+        const moveLen = Math.hypot(mx, mz);
+        const isDashing = state.dashTime > 0;
+        const dashProgress = isDashing ? 1 - (state.dashTime / 0.32) : 0;
+        const dashCurve = isDashing ? (1.35 - dashProgress * 0.75) : 1;
+        const speed = isDashing ? 27.5 * dashCurve : 7.4;
+        if (isDashing) state.dashTime = Math.max(0, state.dashTime - dt);
+
+        if (moveLen > 0.05) {
+          mx /= moveLen;
+          mz /= moveLen;
+          if (!isDashing) {
+            state.playerYaw = Math.atan2(mx, mz);
+          }
+          state.playerPos.x += mx * speed * dt;
+          state.playerPos.z += mz * speed * dt;
+          state.animPhase += dt * (isDashing ? 22 : 13);
+        } else if (isDashing) {
+          state.playerPos.x += Math.sin(state.playerYaw) * speed * dt;
+          state.playerPos.z += Math.cos(state.playerYaw) * speed * dt;
+        }
+        if (isDashing && Math.random() < 0.92) {
+          spawnDashAfterimage(state.playerPos, state.playerYaw);
+        }
+
+        const rDist = Math.hypot(state.playerPos.x, state.playerPos.z);
+        if (rDist > arenaRadius - 1.2) {
+          const ang = Math.atan2(state.playerPos.z, state.playerPos.x);
+          state.playerPos.x = Math.cos(ang) * (arenaRadius - 1.2);
+          state.playerPos.z = Math.sin(ang) * (arenaRadius - 1.2);
+        }
+
+        playerRig.root.position.copy(state.playerPos);
+        playerRig.root.rotation.y = state.playerYaw;
+        playerRig.root.rotation.x = isDashing ? 0.62 : 0;
+
+        const swing = moveLen > 0.05 ? Math.sin(state.animPhase) * 0.82 : 0;
+        const bob = moveLen > 0.05 ? Math.abs(Math.cos(state.animPhase)) * 0.14 : Math.sin(now * 0.004) * 0.04;
+        playerRig.pelvis.position.y = (isDashing ? 0.78 : 0.96) + bob;
+        playerRig.chestPivot.rotation.x = isDashing ? 0.48 : (moveLen > 0.05 ? 0.16 : 0.04);
+        playerRig.chestPivot.rotation.y = isDashing ? -0.35 : swing * 0.18;
+        playerRig.headPivot.rotation.y = isDashing ? 0.22 : (-swing * 0.12 + Math.sin(now * 0.0025) * 0.08);
+        playerRig.headPivot.rotation.x = isDashing ? -0.45 : (moveLen > 0.05 ? -0.1 : 0);
+
+        if (isDashing) {
+          // Pose aerodinâmica de corrida shinobi (perna estendida atrás, outra flexionada à frente)
+          playerRig.leftLegPivot.rotation.x = 0.95;
+          playerRig.rightLegPivot.rotation.x = -0.78;
+          playerRig.leftKneePivot.rotation.x = 0.55;
+          playerRig.rightKneePivot.rotation.x = 0.95;
+          playerRig.leftFootPivot.rotation.x = -0.45;
+          playerRig.rightFootPivot.rotation.x = 0.25;
+
+          // Braços projetados para trás como lâminas
+          playerRig.leftArmPivot.rotation.x = 1.15;
+          playerRig.leftArmPivot.rotation.z = -0.32;
+          playerRig.leftElbowPivot.rotation.x = -0.22;
+          playerRig.rightArmPivot.rotation.x = 1.05;
+          playerRig.rightArmPivot.rotation.z = 0.28;
+          playerRig.rightElbowPivot.rotation.x = -0.28;
+        } else {
+          playerRig.leftLegPivot.rotation.x = swing;
+          playerRig.rightLegPivot.rotation.x = -swing;
+          playerRig.leftKneePivot.rotation.x = Math.max(0, -swing * 0.85);
+          playerRig.rightKneePivot.rotation.x = Math.max(0, swing * 0.85);
+          playerRig.leftFootPivot.rotation.x = -swing * 0.25;
+          playerRig.rightFootPivot.rotation.x = swing * 0.25;
+
+          playerRig.leftArmPivot.rotation.x = -swing * 0.68;
+          playerRig.leftArmPivot.rotation.z = 0;
+          playerRig.leftElbowPivot.rotation.x = -0.35 - Math.abs(swing) * 0.45;
+          if (state.attackAnim > 0) {
+            const aT = 1 - state.attackAnim / 0.25;
+            const ease = aT < 0.35 ? (aT / 0.35) : 1;
+            const style = state.attackStyle || 0;
+            if (style === 0) {
+              // Corte horizontal amplo
+              playerRig.rightArmPivot.rotation.x = -1.35 + ease * 0.45;
+              playerRig.rightArmPivot.rotation.z = -1.15 + ease * 2.25;
+              playerRig.rightElbowPivot.rotation.x = -0.18;
+              playerRig.chestPivot.rotation.y = -0.68 + ease * 1.35;
+              swordGroup.rotation.z = -0.6 + ease * 1.2;
+            } else if (style === 1) {
+              // Corte diagonal descendente (kesagiri)
+              playerRig.rightArmPivot.rotation.x = -2.55 + ease * 2.35;
+              playerRig.rightArmPivot.rotation.z = 0.65 - ease * 1.45;
+              playerRig.rightElbowPivot.rotation.x = -0.22;
+              playerRig.chestPivot.rotation.y = 0.55 - ease * 1.1;
+              playerRig.chestPivot.rotation.x = 0.35;
+              swordGroup.rotation.z = 0.7 - ease * 1.4;
+            } else {
+              // Corte ascendente / golpe final
+              playerRig.rightArmPivot.rotation.x = 0.45 - ease * 2.75;
+              playerRig.rightArmPivot.rotation.z = -0.85 + ease * 1.35;
+              playerRig.rightElbowPivot.rotation.x = -0.12;
+              playerRig.chestPivot.rotation.y = -0.5 + ease * 0.9;
+              playerRig.chestPivot.rotation.x = -0.18;
+              swordGroup.rotation.z = -0.5 + ease * 1.0;
+            }
+          } else {
+            swordGroup.rotation.z = 0;
+            playerRig.rightArmPivot.rotation.x = swing * 0.45;
+            playerRig.rightArmPivot.rotation.z = -0.12;
+            playerRig.rightElbowPivot.rotation.x = -0.52;
+          }
+        }
+        playerRig.scarf.rotation.x = (isDashing ? Math.PI / 3.4 : (moveLen > 0.05 ? Math.PI / 2.6 : Math.PI / 2.1)) + Math.sin(now * 0.018) * 0.28;
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const e = enemies[i];
+          if (e.spawnTimer > 0) {
+            e.spawnTimer = Math.max(0, e.spawnTimer - dt);
+            const p = 1 - (e.spawnTimer / e.spawnDuration);
+            // Curva suave com leve bounce na aterrissagem
+            const easeOut = 1 - Math.pow(1 - p, 3);
+            const dropH = e.isBoss ? 4.8 : 2.8;
+            e.rig.root.position.y = (1 - easeOut) * dropH;
+            e.rig.root.scale.setScalar(Math.max(0.05, e.targetScale * easeOut));
+            e.rig.root.rotation.y += dt * (e.isBoss ? 9.5 : 14.0) * (1 - p * 0.65);
+            // Pose de aterrissagem ninja
+            e.rig.leftKneePivot.rotation.x = (1 - p) * 1.1;
+            e.rig.rightKneePivot.rotation.x = (1 - p) * 1.1;
+            e.rig.leftArmPivot.rotation.x = -0.8 * (1 - p);
+            e.rig.rightArmPivot.rotation.x = -0.8 * (1 - p);
+            if (e.spawnTimer === 0) {
+              e.rig.root.position.y = 0;
+              e.rig.root.scale.setScalar(e.targetScale);
+              spawnSlashWave(e.rig.root.position, e.isBoss ? 4.2 : 1.65, e.isBoss ? 0xfacc15 : 0xe2e8f0);
+              if (e.isBoss) {
+                state.screenShake = Math.max(state.screenShake, 0.35);
+              }
+            }
+            continue;
+          }
+          const toPlayer = state.playerPos.clone().sub(e.rig.root.position).setY(0);
+          const dist = toPlayer.length() || 1;
+          const dir = toPlayer.clone().divideScalar(dist);
+
+          if (e.flash > 0) {
+            e.flash -= dt;
+            if (e.flash <= 0) e.rig.torso.material.emissive?.setHex(0x000000);
+          }
+
+          const desiredDist = e.ranged ? 8.5 : 1.45;
+          if (dist > desiredDist) {
+            e.rig.root.position.addScaledVector(dir, e.speed * dt);
+          } else if (!e.isBoss) {
+            damagePlayer(8);
+          }
+
+          const eDist = Math.hypot(e.rig.root.position.x, e.rig.root.position.z);
+          if (eDist > arenaRadius - 1.2) {
+            const eAng = Math.atan2(e.rig.root.position.z, e.rig.root.position.x);
+            e.rig.root.position.x = Math.cos(eAng) * (arenaRadius - 1.2);
+            e.rig.root.position.z = Math.sin(eAng) * (arenaRadius - 1.2);
+          }
+
+          e.rig.root.rotation.y = Math.atan2(dir.x, dir.z);
+          e.phase += dt * 11;
+          const es = Math.sin(e.phase) * 0.78;
+          e.rig.pelvis.position.y = 0.96 + Math.abs(Math.cos(e.phase)) * 0.1;
+          e.rig.chestPivot.rotation.y = es * 0.14;
+          e.rig.chestPivot.rotation.x = 0.12;
+          e.rig.leftLegPivot.rotation.x = es;
+          e.rig.rightLegPivot.rotation.x = -es;
+          e.rig.leftKneePivot.rotation.x = Math.max(0, -es * 0.8);
+          e.rig.rightKneePivot.rotation.x = Math.max(0, es * 0.8);
+          e.rig.leftArmPivot.rotation.x = -es * 0.65;
+          e.rig.rightArmPivot.rotation.x = es * 0.65;
+          e.rig.leftElbowPivot.rotation.x = -0.45;
+          e.rig.rightElbowPivot.rotation.x = -0.45;
+          if (e.rig.cape) e.rig.cape.rotation.x = 0.28 + Math.sin(e.phase * 1.4) * 0.18;
+
+          if (e.stomp) {
+            if (e.stompWindup > 0) {
+              e.stompWindup -= dt;
+              e.rig.rightLegPivot.rotation.x = -1.25;
+              e.rig.root.position.y = Math.max(0, Math.sin(e.stompWindup * Math.PI * 2) * 0.45);
+              if (e.stompWindup <= 0) {
+                e.rig.root.position.y = 0;
+                e.rig.rightLegPivot.rotation.x = 0;
+                const stompRadius = 5.6;
+                spawnSlashWave(e.rig.root.position, stompRadius, 0xfacc15);
+                spawnSlashWave(e.rig.root.position, stompRadius * 0.6, 0xfef08a);
+                if (e.rig.root.position.distanceTo(state.playerPos) <= stompRadius) {
+                  damagePlayer(22);
+                }
+                e.stompCd = 3.2 + Math.random() * 1.0;
+              }
+            } else {
+              e.stompCd -= dt;
+              if (e.stompCd <= 0 && dist <= 7.5) {
+                e.stompWindup = 0.55;
+                spawnSlashWave(e.rig.root.position, 2.2, 0xf97316);
+              }
+            }
+          }
+
+          if (e.isFinalBoss) {
+            e.summonCd -= dt;
+            const miniCount = enemies.filter(m => m.isMiniGolden).length;
+            if (e.summonCd <= 0 && miniCount < 3) {
+              e.summonCd = 7.5;
+              const miniVariant = {
+                label: 'Mini Ninja Dourado',
+                body: 0x78350f,
+                accent: 0xfacc15,
+                hp: 120,
+                speed: 4.7,
+                scale: 0.78,
+                ranged: false
+              };
+              for (let m = 0; m < 2; m++) {
+                const mini = spawnEnemy(miniVariant, false);
+                mini.isMiniGolden = true;
+                const ang = Math.random() * Math.PI * 2;
+                mini.rig.root.position.set(
+                  e.rig.root.position.x + Math.cos(ang) * 2.4,
+                  0,
+                  e.rig.root.position.z + Math.sin(ang) * 2.4
+                );
+                spawnSlashWave(mini.rig.root.position, 1.8, 0xfacc15);
+              }
+              showBanner('✨ BOSS INVOCOU MINI NINJAS DOURADOS (120 HP)!');
+            }
+          }
+
+          if (e.punch) {
+            if (e.punchWindup > 0) {
+              e.punchWindup -= dt;
+              e.rig.rightArmPivot.rotation.x = -2.4;
+              e.rig.leftArmPivot.rotation.x = -2.4;
+              if (e.punchWindup <= 0) {
+                e.rig.rightArmPivot.rotation.x = 0;
+                e.rig.leftArmPivot.rotation.x = 0;
+                const punchRadius = 6.8;
+                const pPos = e.rig.root.position.clone().addScaledVector(dir, 1.6);
+                spawnSlashWave(pPos, punchRadius, 0xf59e0b);
+                spawnSlashWave(pPos, punchRadius * 0.55, 0xfef08a);
+                spawnLightningBolt(pPos.x, pPos.z, 0xfacc15);
+                state.screenShake = 0.45;
+                if (state.playerPos.distanceTo(pPos) <= punchRadius) {
+                  damagePlayer(65);
+                }
+                e.punchCd = 3.8 + Math.random() * 1.1;
+              }
+            } else {
+              e.punchCd -= dt;
+              if (e.punchCd <= 0 && dist <= 8.5) {
+                e.punchWindup = 0.65;
+                spawnSlashWave(e.rig.root.position, 2.8, 0xef4444);
+                showBanner('👊 BOSS SOCANDO O CHÃO!');
+              }
+            }
+          }
+
+          if (e.ranged) {
+            e.fireCd -= dt;
+            if (e.fireCd <= 0) {
+              e.fireCd = e.isBoss ? 1.25 : 2.5;
+              const mesh = new THREE.Mesh(
+                new THREE.OctahedronGeometry(e.isBoss ? 0.46 : 0.26, 0),
+                new THREE.MeshBasicMaterial({ color: e.isBoss ? 0xfacc15 : 0xf43f5e })
+              );
+              mesh.position.set(e.rig.root.position.x, 1.35, e.rig.root.position.z);
+              scene.add(mesh);
+              const projDmg = e.isFinalBoss ? 32 : (e.isBoss ? 18 : 11);
+              projectiles.push({ mesh, vel: dir.multiplyScalar(e.isBoss ? 12.2 : 8.5), life: 3.2, dmg: projDmg });
+            }
+          }
+        }
+
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i];
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.rotation.y += dt * 10;
+          p.life -= dt;
+          if (p.mesh.position.distanceTo(state.playerPos.clone().setY(1.35)) < 1.05) {
+            damagePlayer(p.dmg);
+            scene.remove(p.mesh);
+            projectiles.splice(i, 1);
+            continue;
+          }
+          if (p.life <= 0) {
+            scene.remove(p.mesh);
+            projectiles.splice(i, 1);
+          }
+        }
+
+        playerLight.position.set(state.playerPos.x, 3.2, state.playerPos.z);
+
+        if (state.bossDying) {
+          const b = state.bossDying;
+          b.deathTimer -= dt;
+          const elapsed = 2.6 - b.deathTimer;
+          state.screenShake = Math.max(state.screenShake, 0.18);
+
+          if (elapsed < 1.1) {
+            // Fase 1: ajoelha e olha para cima em câmera lenta dramática
+            const p = elapsed / 1.1;
+            b.rig.leftKneePivot.rotation.x = p * 1.45;
+            b.rig.rightKneePivot.rotation.x = p * 1.45;
+            b.rig.pelvis.position.y = 0.96 - p * 0.42;
+            b.rig.chestPivot.rotation.x = -p * 0.45;
+            b.rig.leftArmPivot.rotation.x = -p * 1.8;
+            b.rig.rightArmPivot.rotation.x = -p * 1.8;
+            b.rig.root.rotation.y += dt * 1.6;
+          } else {
+            // Fase 2: cai girando e se desintegra em luz dourada
+            const p2 = Math.min(1, (elapsed - 1.1) / 1.5);
+            b.rig.root.rotation.y += dt * (2.5 + p2 * 8.0);
+            b.rig.root.rotation.x = p2 * (Math.PI / 2.05);
+            b.rig.root.position.y = Math.max(-0.35, -p2 * 0.35);
+            const sc = Math.max(0.18, 1.65 * (1 - p2 * 0.88));
+            b.rig.root.scale.setScalar(sc);
+          }
+
+          if (Math.random() < 0.36) {
+            spawnLightningBolt(
+              b.rig.root.position.x + (Math.random() - 0.5) * 2.4,
+              b.rig.root.position.z + (Math.random() - 0.5) * 2.4,
+              Math.random() > 0.35 ? 0xfacc15 : 0xfef08a
+            );
+          }
+          if (Math.random() < 0.22) {
+            spawnSlashWave(b.rig.root.position, 2.5 + elapsed * 1.4, 0xfacc15);
+          }
+          if (b.deathTimer <= 0) {
+            spawnSlashWave(b.rig.root.position, 9.5, 0xfef08a);
+            spawnSlashWave(b.rig.root.position, 6.2, 0xf59e0b);
+            state.screenShake = 0.55;
+            scene.remove(b.rig.root);
+            state.bossDying = null;
+          }
+        }
+
+        if (enemies.length === 0 && !state.bossDying) {
+          if (!state.specialMode && state.stage < state.maxStages) {
+            startStage(state.stage + 1);
+          } else {
+            state.running = false;
+            if (!state.specialMode) {
+              state.clears += 1;
+              localStorage.setItem('kageblade_clears', String(state.clears));
+            }
+            const unlockedMsg = (!state.specialMode && state.clears === 15)
+              ? '<br><br><strong style="color:#38bdf8;">⚡ FASE ESPECIAL DESBLOQUEADA NO MENU!</strong>'
+              : '';
+            document.getElementById('endTitle').textContent = state.specialMode ? '⚡ Fase Especial Concluída!' : '🏆 Você zerou!';
+            document.getElementById('endDesc').innerHTML = state.specialMode
+              ? `Você derrotou os 3 Ninjas Dourados com ${state.kills} abates!`
+              : `Você derrotou o Boss Ninja Dourado e completou as 15 fases com ${state.kills} abates!${unlockedMsg}<br><br><strong style="color:#fde047;font-size:20px;letter-spacing:0.08em;text-transform:uppercase;">Continua...</strong>`;
+            document.getElementById('endOverlay').classList.add('active');
+            updateMenuUi();
+          }
+        }
+      }
+
+      for (let i = effects.length - 1; i >= 0; i--) {
+        const f = effects[i];
+        f.life -= dt;
+        const t = 1 - f.life / f.maxLife;
+        f.mesh.scale.setScalar(1 + t * (f.expand - 1));
+        f.mesh.material.opacity = Math.max(0, 0.85 * (1 - t));
+        if (f.life <= 0) {
+          scene.remove(f.mesh);
+          effects.splice(i, 1);
+        }
+      }
+
+      for (let i = slashTrails.length - 1; i >= 0; i--) {
+        const s = slashTrails[i];
+        s.life -= dt;
+        const t = 1 - s.life / s.maxLife;
+        s.mesh.rotation.y += s.spin * dt * 14;
+        s.mesh.scale.setScalar(1 + t * 0.45);
+        s.mesh.material.opacity = Math.max(0, 0.92 * (1 - t));
+        if (s.life <= 0) {
+          scene.remove(s.mesh);
+          s.mesh.geometry.dispose();
+          s.mesh.material.dispose();
+          slashTrails.splice(i, 1);
+        }
+      }
+
+      for (let i = bolts.length - 1; i >= 0; i--) {
+        const b = bolts[i];
+        b.life -= dt;
+        const t = 1 - b.life / b.maxLife;
+        b.line.material.opacity = Math.max(0, 1 - t);
+        b.flashRing.scale.setScalar(1 + t * 2.4);
+        b.flashRing.material.opacity = Math.max(0, 0.9 * (1 - t));
+        if (b.life <= 0) {
+          scene.remove(b.line);
+          scene.remove(b.flashRing);
+          b.line.geometry.dispose();
+          b.flashRing.geometry.dispose();
+          bolts.splice(i, 1);
+        }
+      }
+
+      for (let i = afterimages.length - 1; i >= 0; i--) {
+        const g = afterimages[i];
+        g.life -= dt;
+        const t = 1 - g.life / g.maxLife;
+        g.mesh.material.opacity = Math.max(0, 0.55 * (1 - t));
+        g.mesh.scale.set(1 - t * 0.2, 1, 1 - t * 0.2);
+        if (g.life <= 0) {
+          scene.remove(g.mesh);
+          g.mesh.geometry.dispose();
+          afterimages.splice(i, 1);
+        }
+      }
+
+      const camZoom = Math.max(0, (arenaRadius - BASE_ARENA_RADIUS) * 0.45);
+      const targetCam = new THREE.Vector3(state.playerPos.x, 14.5 + camZoom * 0.7, state.playerPos.z + 16.5 + camZoom);
+      camera.position.lerp(targetCam, 0.08);
+      if (state.screenShake > 0) {
+        state.screenShake = Math.max(0, state.screenShake - dt);
+        const mag = state.screenShake * 1.6;
+        camera.position.x += (Math.random() - 0.5) * mag;
+        camera.position.y += (Math.random() - 0.5) * mag;
+      }
+      camera.lookAt(state.playerPos.x, 1.2, state.playerPos.z);
+
+      renderer.render(scene, camera);
+    }
+
+    updateMenuUi();
+    updateHud();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
